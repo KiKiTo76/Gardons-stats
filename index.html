@@ -1310,7 +1310,12 @@ function viewSettings() {
 
   var seasonList = seasons.length ? '<div class="card flat list">' + seasons.map(function (s) {
     if (ed === "seasons/" + s.id) return editRowSeason(s);
-    return '<div class="item"><div class="grow"><div class="title">' + esc(s.name) + '</div><div class="small ' + (s.active ? "" : "muted") + '" style="' + (s.active ? "color:var(--good);font-weight:700" : "") + '">' + (s.active ? "Active" : "Terminée") + '</div></div><button class="btn ghost" data-act="toggleseason" data-id="' + s.id + '">' + (s.active ? "Terminer la saison" : "Rouvrir la saison") + '</button><button class="btn ghost" data-act="edit" data-k="seasons/' + s.id + '">Modifier</button></div>';
+    if (ui.confirmDel === "seasons/" + s.id) {
+      var nbm = seasonMatches(s.id).length;
+      return '<div class="item"><div class="grow"><div class="title">Supprimer la saison ' + esc(s.name) + " ?</div><div class=\"small muted\">" + (nbm ? nbm + " match" + (nbm > 1 ? "s" : "") + (nbm > 1 ? " et tous leurs événements seront aussi supprimés. " : " et tous ses événements seront aussi supprimés. ") : "") + "Cette action est définitive.</div></div>" +
+        '<button class="btn danger" data-act="delseason-yes" data-id="' + s.id + '">Supprimer</button><button class="btn" data-act="delseason-no">Annuler</button></div>';
+    }
+    return '<div class="item"><div class="grow"><div class="title">' + esc(s.name) + '</div><div class="small ' + (s.active ? "" : "muted") + '" style="' + (s.active ? "color:var(--good);font-weight:700" : "") + '">' + (s.active ? "Active" : "Terminée") + '</div></div><button class="btn ghost" data-act="toggleseason" data-id="' + s.id + '">' + (s.active ? "Terminer la saison" : "Rouvrir la saison") + '</button><button class="btn ghost" data-act="edit" data-k="seasons/' + s.id + '">Modifier</button><button class="btn ghost danger" data-act="delseason" data-id="' + s.id + '">Supprimer</button></div>';
   }).join("") + "</div>" : emptyState("Aucune saison", "Créez votre première saison ci-dessous.");
 
   var teamList = teams.length ? '<div class="card flat list">' + teams.map(function (t) {
@@ -2387,6 +2392,16 @@ var actions = {
     write("matches", d.m, m.played ? { played: true, live: false } : { played: false }, "update");
     toast(m.played ? "Match terminé, bilan par tier" : "Match rouvert");
     if (m.played) { ui.liveTier = "all"; go("live-" + d.m); } else render();
+  },
+  delseason: function (d) { if (!state.admin) return; ui.confirmDel = "seasons/" + d.id; render(); },
+  "delseason-no": function () { ui.confirmDel = null; render(); },
+  "delseason-yes": function (d) {
+    if (!state.admin || !state.seasons[d.id]) return;
+    ui.confirmDel = null;
+    seasonMatches(d.id).forEach(function (m) { delete state.matches[m.id]; write("matches", m.id, null, "delete"); });
+    delete state.seasons[d.id];
+    write("seasons", d.id, null, "delete");
+    render(); toast("Saison supprimée");
   },
   delmatch: function (d) { ui.confirmDel = d.m; render(); },
   "delmatch-no": function () { ui.confirmDel = null; render(); },

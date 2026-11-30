@@ -1,4 +1,4 @@
-var CACHE = "gardons-v2";
+var CACHE = "gardons-v3";
 var CORE = ["./", "./index.html", "./manifest.json", "./export-match.js", "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png"];
 
 self.addEventListener("install", function (e) {
@@ -17,6 +17,16 @@ self.addEventListener("fetch", function (e) {
   var url = new URL(req.url);
   var cacheable = url.origin === location.origin || /(^|\.)gstatic\.com$|(^|\.)googleapis\.com$|cdnjs\.cloudflare\.com$/.test(url.hostname);
   if (!cacheable || /firestore\.googleapis\.com|identitytoolkit|securetoken|\/__\/auth\//.test(req.url)) return;
+  var own = url.origin === location.origin && (req.mode === "navigate" || /\/$|\.html$|\.js$/.test(url.pathname));
+  if (own) {
+    e.respondWith(caches.open(CACHE).then(function (cache) {
+      return fetch(req, { cache: "no-cache" }).then(function (res) {
+        if (res && res.ok) cache.put(req, res.clone());
+        return res;
+      }).catch(function () { return cache.match(req, { ignoreSearch: true }); });
+    }));
+    return;
+  }
   e.respondWith(caches.open(CACHE).then(function (cache) {
     return cache.match(req, { ignoreSearch: false }).then(function (hit) {
       var net = fetch(req).then(function (res) {

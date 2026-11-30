@@ -872,7 +872,7 @@ function byPosThenNum(a, b) {
 
 function initNewMatch() {
   var s = activeSeason();
-  ui.nm = { seasonId: s ? s.id : null, opp: null, date: todayIso(), time: "", home: true, addTeam: false };
+  ui.nm = { seasonId: s ? s.id : null, opp: null, date: todayIso(), time: "", home: true, fmt: "5", addTeam: false };
 }
 
 function compoGroups(lineup, lines) {
@@ -890,6 +890,9 @@ function compoGroups(lineup, lines) {
   return g;
 }
 
+function fmtN(h) { return h && h.fmt === "4" ? 4 : 5; }
+function goalIce(sid) { var m = state.matches[sid]; return fmtN(m) - 1; }
+
 function compoSummary(lineup, lines) {
   var g = compoGroups(lineup, lines);
   var parts = LINES.map(function (l) { return '<span class="pill' + (g.lines[l].length ? " w" : "") + '">L' + l + " : " + g.lines[l].length + "</span>"; });
@@ -900,11 +903,11 @@ function compoSummary(lineup, lines) {
 
 function gkRole(h, pid) { return h.gk && h.gk[pid] === "B" ? "B" : "T"; }
 
-function roleOptions(p, inL) {
+function roleOptions(p, inL, four) {
   if (p.pos === "G") return inL ? [["T", "Titulaire"], ["B", "Backup"], ["0", "OUT"]] : [["0", "OUT"], ["T", "Titulaire"], ["B", "Backup"]];
   if (!inL) return [["0", "OUT"]];
   var o = [["", "Rôle"]];
-  if (p.pos === "A") o.push(["C", "Centre"]);
+  if (p.pos === "A" && !four) o.push(["C", "Centre"]);
   o.push(["G", "Gauche"], ["D", "Droite"], ["0", "OUT"]);
   return o;
 }
@@ -924,7 +927,7 @@ function compoEditor(target, h) {
       return '<button class="chip sm" data-act="cl" data-t="' + target + '" data-p="' + p.id + '" data-l="' + l + '" aria-pressed="' + (inL && cur === l) + '" aria-label="Ligne ' + l + '">L' + l + "</button>";
     }).join("");
     var sel = '<select class="input sm" id="role-' + target + "-" + p.id + '" data-change="role" data-t="' + target + '" data-p="' + p.id + '"' + (!inL && p.pos !== "G" ? " disabled" : "") + ' aria-label="Rôle de ' + esc(p.name) + '">' +
-      roleOptions(p, inL).map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === val ? " selected" : "") + (o[0] === "" ? " disabled hidden" : "") + ">" + o[1] + "</option>"; }).join("") + "</select>";
+      roleOptions(p, inL, fmtN(h) === 4).map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === val ? " selected" : "") + (o[0] === "" ? " disabled hidden" : "") + ">" + o[1] + "</option>"; }).join("") + "</select>";
     return '<div class="crow"><div class="row grow" style="flex-wrap:nowrap"><span class="jersey' + (inL ? "" : " off") + '">' + esc(p.num) + '</span><div class="grow"><div class="title"' + (inL ? "" : ' style="color:var(--muted)"') + ">" + esc(p.name) + '</div><div class="small muted">' + POS[p.pos] + '</div></div></div><div class="chips" style="align-items:center">' + chips + sel + "</div></div>";
   }).join("");
   return '<div class="card flat list">' + rows + "</div>";
@@ -974,6 +977,7 @@ function matchPrepForm() {
     '<div class="row"><div class="field grow"><label for="nm-date">Date</label><input class="input" type="date" id="nm-date" value="' + esc(nm.date) + '" data-change="nmDate"></div>' +
     '<div class="field grow"><label for="nm-time">Heure</label><input class="input" type="time" id="nm-time" value="' + esc(nm.time) + '" data-change="nmTime"></div></div>' +
     '<div class="field"><span class="label">Lieu</span><div class="chips"><button class="chip" data-act="nm-home" data-v="1" aria-pressed="' + nm.home + '">Domicile</button><button class="chip" data-act="nm-home" data-v="0" aria-pressed="' + !nm.home + '">Extérieur</button></div></div>' +
+    '<div class="field"><span class="label">Format</span><div class="chips"><button class="chip" data-act="nm-fmt" data-v="5" aria-pressed="' + (nm.fmt !== "4") + '">5 contre 5</button><button class="chip" data-act="nm-fmt" data-v="4" aria-pressed="' + (nm.fmt === "4") + '">4 contre 4</button></div></div>' +
     '<div class="field"><span class="label">Équipe adverse</span><div class="chips">' + chips + "</div>" + addTeam + "</div>" +
     '<button class="btn primary block" data-act="nm-create"' + (nm.opp ? "" : " disabled") + ">Créer le match</button>" +
     '<div class="small muted">La composition (lignes, capitaine, assistants) se prépare ensuite dans Saison, en ouvrant le match à venir.</div></div>';
@@ -1055,7 +1059,7 @@ function boardHtml(m) {
   var home = m.home !== false;
   var gf = goalsFor(m), ga = goalsAgainst(m);
   var left = home ? TEAM_NAME : teamName(m.opponentId), right = home ? teamName(m.opponentId) : TEAM_NAME;
-  return '<div class="card"><div class="eyebrow" style="text-align:center">' + esc(fmtDate(m.date, true) + timeTxt(m)) + (sn ? " - " + esc(sn.name) : "") + '</div><div class="board" style="margin-top:10px"><div class="team">' + esc(left) + '</div><div class="big num">' + (home ? gf : ga) + " - " + (home ? ga : gf) + '</div><div class="team">' + esc(right) + '</div></div><div style="text-align:center;margin-top:8px"><span class="pill ' + (o === "w" ? "w" : o === "l" ? "l" : "") + '">' + label + "</span></div></div>";
+  return '<div class="card"><div class="eyebrow" style="text-align:center">' + esc(fmtDate(m.date, true) + timeTxt(m)) + (sn ? " - " + esc(sn.name) : "") + '</div><div class="board" style="margin-top:10px"><div class="team">' + esc(left) + '</div><div class="big num">' + (home ? gf : ga) + " - " + (home ? ga : gf) + '</div><div class="team">' + esc(right) + '</div></div><div style="text-align:center;margin-top:8px"><span class="pill ' + (o === "w" ? "w" : o === "l" ? "l" : "") + '">' + label + "</span>" + (fmtN(m) === 4 ? ' <span class="pill">4 contre 4</span>' : "") + "</div></div>";
 }
 
 function viewMatch(id) {
@@ -1069,8 +1073,9 @@ function viewMatch(id) {
       (m.played ? '<a class="btn primary grow" href="#feuille-' + id + '">Voir la feuille de match</a><button class="btn grow" data-act="played" data-m="' + id + '" data-v="0">Rouvrir le match</button>'
         : '<button class="btn primary grow" data-act="start" data-m="' + id + '">Démarrer le match</button>') + "</div>";
   }
+  var fmtBox = admin && !m.played ? '<div class="field"><span class="label">Format</span><div class="chips"><button class="chip" data-act="setfmt" data-m="' + id + '" data-v="5" aria-pressed="' + (fmtN(m) === 5) + '">5 contre 5</button><button class="chip" data-act="setfmt" data-m="' + id + '" data-v="4" aria-pressed="' + (fmtN(m) === 4) + '">4 contre 4</button></div></div>' : "";
   var compo = admin && !m.played
-    ? leadersBox(id, m) + compoSummary(m.lineup, m.lines) + compoEditor(id, m)
+    ? fmtBox + leadersBox(id, m) + compoSummary(m.lineup, m.lines) + compoEditor(id, m)
     : leadersReadOnly(m) + linesReadOnly(m);
   var del = admin ? (ui.confirmDel === id
     ? '<div class="card"><p style="margin:0 0 12px">Supprimer ce match et tous ses événements ?</p><div class="row"><button class="btn danger grow" data-act="delmatch-yes" data-m="' + id + '">Supprimer définitivement</button><button class="btn grow" data-act="delmatch-no">Annuler</button></div></div>'
@@ -1238,9 +1243,9 @@ function sheetHtml() {
       return '<button class="chip" data-act="ga-goalie" data-v="' + id + '" aria-pressed="' + (sh.pid === id) + '">' + esc(state.players[id].num) + " " + esc(state.players[id].name) + (m.gk && m.gk[id] === "B" ? " (backup)" : "") + "</button>";
     }).join("") + "</div></div>" : "";
     var gaLines = LINES.filter(function (l) { return lineMates(m, l, null).length; }).map(function (l) {
-      return '<button class="chip sm" data-act="ga-line" data-v="' + l + '" aria-pressed="' + sameSet(sh.ice, lineMates(m, l, null).slice(0, 5)) + '">Ligne ' + l + "</button>";
+      return '<button class="chip sm" data-act="ga-line" data-v="' + l + '" aria-pressed="' + sameSet(sh.ice, lineMates(m, l, null).slice(0, fmtN(m))) + '">Ligne ' + l + "</button>";
     }).join("");
-    body = perSel() + sitSel() + gkSel + '<div class="field"><span class="label">But encaissé : joueurs sur la glace, hors gardien (' + sh.ice.length + '/5, facultatif)</span>' + (gaLines ? '<div class="chips">' + gaLines + "</div>" : "") + '<div class="chips">' + (onIce.map(function (o) {
+    body = perSel() + sitSel() + gkSel + '<div class="field"><span class="label">But encaissé : joueurs sur la glace, hors gardien (' + sh.ice.length + '/' + fmtN(m) + ', facultatif)</span>' + (gaLines ? '<div class="chips">' + gaLines + "</div>" : "") + '<div class="chips">' + (onIce.map(function (o) {
       return '<button class="chip" data-act="ga-ice" data-v="' + o.id + '" aria-pressed="' + (sh.ice.indexOf(o.id) >= 0) + '">' + esc(o.num) + " " + esc(o.name) + "</button>";
     }).join("") || '<span class="small muted">Aucun joueur dans la composition</span>') + '</div></div>' +
       '<div class="row stickybar"><button class="btn grow" data-act="sheet-close">Annuler</button><button class="btn primary grow" data-act="ga-save">' + (sh.edit ? "Enregistrer les modifications" : "Enregistrer le but encaissé") + "</button></div>";
@@ -1257,14 +1262,14 @@ function sheetHtml() {
       return '<button class="chip" data-act="goal-ice" data-v="' + o.id + '" aria-pressed="' + (sh.ice.indexOf(o.id) >= 0) + '">' + lab(o) + "</button>";
     }).join("");
     var lineBtns = LINES.filter(function (l) { return lineMates(m, l, sh.pid).length; }).map(function (l) {
-      return '<button class="chip sm" data-act="goal-line" data-v="' + l + '" aria-pressed="' + sameSet(sh.ice, lineMates(m, l, sh.pid).slice(0, 4)) + '">Ligne ' + l + "</button>";
+      return '<button class="chip sm" data-act="goal-line" data-v="' + l + '" aria-pressed="' + sameSet(sh.ice, lineMates(m, l, sh.pid).slice(0, fmtN(m) - 1)) + '">Ligne ' + l + "</button>";
     }).join("");
     var scorerIds = onLines(m).concat([sh.pid]).filter(function (id, i, a) { return a.indexOf(id) === i && state.players[id] && state.players[id].pos !== "G"; }).map(function (id) { return Object.assign({ id: id }, state.players[id]); }).sort(byPosThenNum);
     var scorerSel = sh.edit ? '<div class="field"><span class="label">Buteur</span><div class="chips">' + scorerIds.map(function (o) {
       return '<button class="chip" data-act="goal-scorer" data-v="' + o.id + '" aria-pressed="' + (sh.pid === o.id) + '">' + lab(o) + "</button>";
     }).join("") + "</div></div>" : "";
     body = perSel() + scorerSel + sitSel() + '<div class="field"><span class="label">Passes (' + sh.ast.length + "/2, facultatif)</span>" + '<div class="chips">' + (astChips || '<span class="small muted">Aucun joueur dans la composition</span>') + "</div></div>" +
-      '<div class="field"><span class="label">Sur la glace avec le buteur, hors gardien (' + sh.ice.length + "/4)</span>" + (lineBtns ? '<div class="chips">' + lineBtns + "</div>" : "") + '<div class="chips">' + (iceChips || '<span class="small muted">Aucun joueur dans la composition</span>') + "</div></div>" +
+      '<div class="field"><span class="label">Sur la glace avec le buteur, hors gardien (' + sh.ice.length + "/" + (fmtN(m) - 1) + ")</span>" + (lineBtns ? '<div class="chips">' + lineBtns + "</div>" : "") + '<div class="chips">' + (iceChips || '<span class="small muted">Aucun joueur dans la composition</span>') + "</div></div>" +
       '<div class="row stickybar">' + (sh.edit ? '<button class="btn grow" data-act="sheet-close">Annuler</button>' : '<button class="btn grow" data-act="pen-back">Retour</button>') + '<button class="btn primary grow" data-act="goal-save">' + (sh.edit ? "Enregistrer les modifications" : "Enregistrer le but") + "</button></div>";
   } else if (sh.step === "penalty") {
     body = '<div class="field"><span class="label">Pénalité</span><div class="chips">' + PENALTIES.map(function (n) {
@@ -1648,7 +1653,7 @@ function viewLive(id) {
 
 function periodTag(m) {
   var p = m.period || 1;
-  return '<span class="pill w" style="white-space:nowrap">' + (m.played ? "Match terminé" : "Tier " + p) + "</span>";
+  return '<span class="pill w" style="white-space:nowrap">' + (m.played ? "Match terminé" : "Tier " + p) + (fmtN(m) === 4 ? " - 4v4" : "") + "</span>";
 }
 
 function periodPill(m) {
@@ -1972,6 +1977,7 @@ function commitCompo(t) {
   lineup.forEach(function (pid) { inL[pid] = true; });
   var lines = Object.assign({}, h.lines || {}), sides = Object.assign({}, h.sides || {}), gk = Object.assign({}, h.gk || {});
   var centers = Object.assign({ "1": "", "2": "", "3": "" }, h.centers || {});
+  if (fmtN(h) === 4) centers = { "1": "", "2": "", "3": "" };
   var cap = Object.assign({ c: "", a1: "", a2: "" }, h.cap || {});
   Object.keys(state.players).forEach(function (pid) {
     if (!inL[pid] || state.players[pid].pos === "G") { lines[pid] = ""; sides[pid] = ""; }
@@ -2003,9 +2009,10 @@ function setCompo(t, pid, l) {
     var p = state.players[pid], mates = lineup.filter(function (o) { return o !== pid && h.lines[o] === l && state.players[o] && state.players[o].pos !== "G"; });
     var same = mates.filter(function (o) { return state.players[o].pos === p.pos; }).length;
     if (p.pos !== "G") {
-      if (mates.length >= 5) { toast("Ligne " + l + " complète : 5 joueurs maximum"); render(); return; }
+      var nmax = fmtN(h), amax = nmax === 4 ? 2 : 3;
+      if (mates.length >= nmax) { toast("Ligne " + l + " complète : " + nmax + " joueurs maximum"); render(); return; }
       if (p.pos === "D" && same >= 2) { toast("Ligne " + l + " : 2 défenseurs maximum"); render(); return; }
-      if (p.pos === "A" && same >= 3) { toast("Ligne " + l + " : 3 attaquants maximum"); render(); return; }
+      if (p.pos === "A" && same >= amax) { toast("Ligne " + l + " : " + amax + " attaquants maximum"); render(); return; }
     }
     if (i < 0) lineup.push(pid);
     h.lines[pid] = l;
@@ -2237,18 +2244,18 @@ var actions = {
   "goal-open": function () {
     var sh = ui.sheet, m = state.matches[sh.mid];
     sh.step = "goal"; sh.ast = [];
-    sh.ice = m ? lineMates(m, m.lines && m.lines[sh.pid], sh.pid).slice(0, 4) : [];
+    sh.ice = m ? lineMates(m, m.lines && m.lines[sh.pid], sh.pid).slice(0, fmtN(m) - 1) : [];
     render();
   },
   "goal-line": function (d) {
     var sh = ui.sheet, m = state.matches[sh.mid]; if (!sh || !m) return;
-    sh.ice = lineMates(m, d.v, sh.pid).slice(0, 4);
+    sh.ice = lineMates(m, d.v, sh.pid).slice(0, fmtN(m) - 1);
     sh.ast = sh.ast.filter(function (x) { return sh.ice.indexOf(x) >= 0 || (state.players[x] && state.players[x].pos === "G"); });
     render();
   },
   "ga-line": function (d) {
     var sh = ui.sheet, m = state.matches[sh.mid]; if (!sh || !m) return;
-    sh.ice = lineMates(m, d.v, null).slice(0, 5);
+    sh.ice = lineMates(m, d.v, null).slice(0, fmtN(m));
     render();
   },
   "sit-set": function (d) { ui.sheet.sit = d.v; render(); },
@@ -2258,7 +2265,7 @@ var actions = {
     else if (sh.ast.length >= 2) { toast("2 passes maximum"); return; }
     else {
       var isG = state.players[d.v] && state.players[d.v].pos === "G";
-      if (!isG && sh.ice.indexOf(d.v) < 0 && sh.ice.length >= 4) { toast("4 joueurs maximum sur la glace avec le buteur"); return; }
+      if (!isG && sh.ice.indexOf(d.v) < 0 && sh.ice.length >= goalIce(sh.mid)) { toast(goalIce(sh.mid) + " joueurs maximum sur la glace avec le buteur"); return; }
       sh.ast.push(d.v);
       if (!isG && sh.ice.indexOf(d.v) < 0) sh.ice.push(d.v);
     }
@@ -2267,7 +2274,7 @@ var actions = {
   "goal-ice": function (d) {
     var sh = ui.sheet, i = sh.ice.indexOf(d.v);
     if (i >= 0) { sh.ice.splice(i, 1); var j = sh.ast.indexOf(d.v); if (j >= 0) sh.ast.splice(j, 1); }
-    else if (sh.ice.length >= 4) { toast("4 joueurs maximum sur la glace avec le buteur"); return; }
+    else if (sh.ice.length >= goalIce(sh.mid)) { toast(goalIce(sh.mid) + " joueurs maximum sur la glace avec le buteur"); return; }
     else sh.ice.push(d.v);
     render();
   },
@@ -2319,7 +2326,7 @@ var actions = {
     var old = sh.pid;
     sh.ast = sh.ast.filter(function (x) { return x !== d.v; });
     sh.ice = sh.ice.filter(function (x) { return x !== d.v; });
-    if (old && state.players[old] && state.players[old].pos !== "G" && sh.ice.indexOf(old) < 0 && sh.ice.length < 4) sh.ice.push(old);
+    if (old && state.players[old] && state.players[old].pos !== "G" && sh.ice.indexOf(old) < 0 && sh.ice.length < goalIce(sh.mid)) sh.ice.push(old);
     sh.pid = d.v; render();
   },
   "edit-per": function (d) { ui.sheet.per = +d.v; render(); },
@@ -2343,7 +2350,7 @@ var actions = {
   "ga-ice": function (d) {
     var sh = ui.sheet, i = sh.ice.indexOf(d.v);
     if (i >= 0) sh.ice.splice(i, 1);
-    else if (sh.ice.length >= 5) { toast("5 joueurs maximum sur la glace"); return; }
+    else if (sh.ice.length >= fmtN(state.matches[sh.mid])) { toast(fmtN(state.matches[sh.mid]) + " joueurs maximum sur la glace"); return; }
     else sh.ice.push(d.v);
     render();
   },
@@ -2402,11 +2409,25 @@ var actions = {
     ui.nm.opp = id; ui.nm.addTeam = false; render();
   },
   "nm-home": function (d) { ui.nm.home = d.v === "1"; render(); },
+  "nm-fmt": function (d) { ui.nm.fmt = d.v === "4" ? "4" : "5"; render(); },
+  setfmt: function (d) {
+    var m = state.matches[d.m];
+    if (!m || m.played) return;
+    var four = d.v === "4";
+    if (four) {
+      var g = compoGroups(m.lineup, m.lines), bad = LINES.filter(function (l) { var a = g.lines[l]; return a.length > 4 || a.filter(function (p) { return p.pos === "A"; }).length > 2; })[0];
+      if (bad) { toast("Ligne " + bad + " : 4 joueurs et 2 attaquants maximum en 4 contre 4"); render(); return; }
+    }
+    m.fmt = four ? "4" : "5";
+    if (four) m.centers = { "1": "", "2": "", "3": "" };
+    write("matches", d.m, four ? { fmt: m.fmt, centers: m.centers } : { fmt: m.fmt }, "update");
+    render();
+  },
   "nm-create": function () {
     var nm = ui.nm, s = state.seasons[nm.seasonId];
     if (!nm.opp || !s) return;
     var id = newId("matches");
-    var doc = { seasonId: nm.seasonId, opponentId: nm.opp, date: nm.date || todayIso(), time: nm.time || "", home: nm.home, played: false, lineup: [], lines: {}, centers: {}, sides: {}, gk: {}, cap: { c: "", a1: "", a2: "" }, events: [] };
+    var doc = { seasonId: nm.seasonId, opponentId: nm.opp, date: nm.date || todayIso(), time: nm.time || "", home: nm.home, fmt: nm.fmt === "4" ? "4" : "5", played: false, lineup: [], lines: {}, centers: {}, sides: {}, gk: {}, cap: { c: "", a1: "", a2: "" }, events: [] };
     state.matches[id] = doc;
     write("matches", id, doc, "set");
     ui.nm = null;

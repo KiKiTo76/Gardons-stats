@@ -1288,7 +1288,7 @@ function sheetHtml() {
 ui.edit = null;
 
 function editRowSeason(s) {
-  return '<div class="inline-form"><input class="input" id="ed-name" value="' + esc(s.name) + '" aria-label="Nom de la saison"><button class="btn dark" data-act="saveedit">Enregistrer</button><button class="btn" data-act="canceledit">Annuler</button></div>';
+  return '<div class="inline-form"><input class="input" id="ed-name" value="' + esc(s.name) + '" aria-label="Nom de la saison"><button class="btn dark" data-act="saveedit">Enregistrer</button><button class="btn" data-act="canceledit">Annuler</button><button class="btn danger" data-act="delseason" data-id="' + s.id + '">Supprimer la saison</button></div>';
 }
 
 function editRowPlayer(p) {
@@ -1309,13 +1309,13 @@ function viewSettings() {
   var ed = ui.edit;
 
   var seasonList = seasons.length ? '<div class="card flat list">' + seasons.map(function (s) {
-    if (ed === "seasons/" + s.id) return editRowSeason(s);
     if (ui.confirmDel === "seasons/" + s.id) {
       var nbm = seasonMatches(s.id).length;
       return '<div class="item"><div class="grow"><div class="title">Supprimer la saison ' + esc(s.name) + " ?</div><div class=\"small muted\">" + (nbm ? nbm + " match" + (nbm > 1 ? "s" : "") + (nbm > 1 ? " et tous leurs événements seront aussi supprimés. " : " et tous ses événements seront aussi supprimés. ") : "") + "Cette action est définitive.</div></div>" +
         '<button class="btn danger" data-act="delseason-yes" data-id="' + s.id + '">Supprimer</button><button class="btn" data-act="delseason-no">Annuler</button></div>';
     }
-    return '<div class="item"><div class="grow"><div class="title">' + esc(s.name) + '</div><div class="small ' + (s.active ? "" : "muted") + '" style="' + (s.active ? "color:var(--good);font-weight:700" : "") + '">' + (s.active ? "Active" : "Terminée") + '</div></div><button class="btn ghost" data-act="toggleseason" data-id="' + s.id + '">' + (s.active ? "Terminer la saison" : "Rouvrir la saison") + '</button><button class="btn ghost" data-act="edit" data-k="seasons/' + s.id + '">Modifier</button><button class="btn ghost danger" data-act="delseason" data-id="' + s.id + '">Supprimer</button></div>';
+    if (ed === "seasons/" + s.id) return editRowSeason(s);
+    return '<div class="item"><div class="grow"><div class="title">' + esc(s.name) + '</div><div class="small ' + (s.active ? "" : "muted") + '" style="' + (s.active ? "color:var(--good);font-weight:700" : "") + '">' + (s.active ? "Active" : "Terminée") + '</div></div><button class="btn ghost" data-act="toggleseason" data-id="' + s.id + '">' + (s.active ? "Terminer la saison" : "Rouvrir la saison") + '</button><button class="btn ghost" data-act="edit" data-k="seasons/' + s.id + '">Modifier</button></div>';
   }).join("") + "</div>" : emptyState("Aucune saison", "Créez votre première saison ci-dessous.");
 
   var teamList = teams.length ? '<div class="card flat list">' + teams.map(function (t) {
@@ -2397,7 +2397,7 @@ var actions = {
   "delseason-no": function () { ui.confirmDel = null; render(); },
   "delseason-yes": function (d) {
     if (!state.admin || !state.seasons[d.id]) return;
-    ui.confirmDel = null;
+    ui.confirmDel = null; ui.edit = null;
     seasonMatches(d.id).forEach(function (m) { delete state.matches[m.id]; write("matches", m.id, null, "delete"); });
     delete state.seasons[d.id];
     write("seasons", d.id, null, "delete");

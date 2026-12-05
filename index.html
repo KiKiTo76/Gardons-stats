@@ -101,7 +101,6 @@ button.item { width: 100%; background: none; border: 0; text-align: left; }
 .btn.danger { color: var(--bad); }
 .btn.block { width: 100%; }
 .btn[disabled] { opacity: 0.5; cursor: not-allowed; }
-.fab { position: fixed; right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(var(--nav-h) + 16px + env(safe-area-inset-bottom, 0px)); z-index: 15; height: 56px; padding-inline: 22px; border-radius: 8px; box-shadow: 0 8px 20px rgba(0,0,0,0.28); }
 
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .chip { min-height: 40px; padding: 8px 16px; border-radius: 4px; border: 1px solid var(--line); background: var(--surface); font-weight: 600; }
@@ -139,8 +138,6 @@ td.pts { font-weight: 800; }
 
 .jersey { width: 34px; height: 34px; border-radius: 50%; background: var(--navy); color: var(--on-navy); display: inline-flex; align-items: center; justify-content: center; font-family: var(--display); font-weight: 700; flex: none; }
 .jersey.off { background: var(--neutral); }
-.check { width: 26px; height: 26px; border-radius: 8px; border: 2px solid var(--line); background: var(--surface); flex: none; display: inline-flex; align-items: center; justify-content: center; color: transparent; }
-.check.on { background: var(--good); border-color: var(--good); color: #fff; }
 
 .empty { text-align: center; padding: 28px 16px; color: var(--muted); }
 .empty b { display: block; color: var(--ink); font-family: var(--display); font-size: 1.3rem; margin-bottom: 4px; }
@@ -162,7 +159,6 @@ td.pts { font-weight: 800; }
   }
   .side .tab { flex-direction: row; gap: 12px; font-size: 1rem; padding: 12px 14px; justify-content: flex-start; flex: none; }
   .main { padding-block: 32px 60px; }
-  .fab { right: 32px; bottom: 32px; }
   .toast { bottom: 32px; }
 }
 @media (max-width: 480px) {
@@ -356,7 +352,7 @@ function fmtClock(ms) {
 function stopBreak() {
   breakState = null;
   clearInterval(breakInt);
-  try { localStorage.removeItem(BREAK_KEY); } catch (e) {}
+  try { localStorage.removeItem(BREAK_KEY); } catch {}
   var bar = document.getElementById("breakbar");
   if (bar) bar.hidden = true;
 }
@@ -381,7 +377,7 @@ function runBreak() {
 
 function startBreak(tier) {
   breakState = { start: Date.now(), tier: tier };
-  try { localStorage.setItem(BREAK_KEY, JSON.stringify(breakState)); } catch (e) {}
+  try { localStorage.setItem(BREAK_KEY, JSON.stringify(breakState)); } catch {}
   runBreak();
 }
 
@@ -390,7 +386,7 @@ function resumeBreak() {
     var b = JSON.parse(localStorage.getItem(BREAK_KEY));
     if (b && b.start && b.tier && Date.now() - b.start < BREAK_MAX) { breakState = b; runBreak(); }
     else localStorage.removeItem(BREAK_KEY);
-  } catch (e) {}
+  } catch {}
 }
 
 document.addEventListener("visibilitychange", function () { if (!document.hidden) tickBreak(); });
@@ -416,11 +412,11 @@ function newId(coll) {
 }
 
 function loadQueue() {
-  try { var raw = localStorage.getItem(QUEUE_KEY); var q = raw ? JSON.parse(raw) : []; return Array.isArray(q) ? q.map(function (p) { p.sending = false; return p; }) : []; } catch (e) { return []; }
+  try { var raw = localStorage.getItem(QUEUE_KEY); var q = raw ? JSON.parse(raw) : []; return Array.isArray(q) ? q.map(function (p) { p.sending = false; return p; }) : []; } catch { return []; }
 }
 
 function saveQueue() {
-  try { localStorage.setItem(QUEUE_KEY, JSON.stringify(pending)); } catch (e) {}
+  try { localStorage.setItem(QUEUE_KEY, JSON.stringify(pending)); } catch {}
 }
 
 function deepMerge(base, patch) {
@@ -1630,7 +1626,7 @@ function tierChips(act, key) {
 function goalsRecap(m) {
   var goals = evs(m).filter(function (e) { return e.type === "goal"; }).sort(function (a, b) { return (a.per || 1) - (b.per || 1) || (a.t || 0) - (b.t || 0); });
   var who = function (id) { var p = state.players[id]; return p ? esc(p.num) + " " + esc(p.name) : "?"; };
-  var rows = goals.map(function (e, i) {
+  var rows = goals.map(function (e) {
     var ast = Array.isArray(e.ast) ? e.ast.filter(Boolean) : [];
     var tag = e.sit === "sup" ? " (supériorité)" : e.sit === "inf" ? " (infériorité)" : "";
     return '<div class="item"><span class="pill w">T' + (e.per || 1) + '</span><div class="grow"><div class="title">' + who(e.pid) + esc(tag) + '</div><div class="small muted">' + (ast.length ? "Passes : " + ast.map(who).join(", ") : "Sans passe") + "</div></div></div>";
@@ -2137,7 +2133,7 @@ function downloadBlob(blob, name) {
   };
   var ios = /iPad|iPhone/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   var file = null;
-  try { file = new File([blob], name, { type: blob.type }); } catch (e) {}
+  try { file = new File([blob], name, { type: blob.type }); } catch {}
   if (ios && file && navigator.canShare && navigator.canShare({ files: [file] })) {
     return navigator.share({ files: [file], title: name }).catch(function (e) { if (!e || e.name !== "AbortError") anchor(); });
   }
@@ -2623,7 +2619,7 @@ function loadFirebase() {
     var fdb;
     try {
       fdb = fs.initializeFirestore(app, { localCache: fs.persistentLocalCache({ tabManager: fs.persistentMultipleTabManager() }) });
-    } catch (e) { fdb = fs.getFirestore(app); }
+    } catch { fdb = fs.getFirestore(app); }
     var auth = au.getAuth(app);
     var db = {
       collection: function (c) {

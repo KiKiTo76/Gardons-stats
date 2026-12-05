@@ -1012,7 +1012,7 @@ function feedHtml(m, mid, canDelete) {
   if (!list2.length) return emptyState("Aucun événement", canDelete ? "Touchez un joueur pour enregistrer une action." : "Aucune action enregistrée pour ce match.");
   return '<div class="card flat list">' + list2.map(function (e) {
     return '<div class="item feeditem"><span class="small muted num">' + hhmm(e.t) + (e.per ? " T" + e.per : "") + '</span><span class="grow">' + esc(eventText(e)) + '</span>' + (canDelete ? '<span class="facts">' : "") +
-      (canDelete && (e.type === "goal" || e.type === "ga") ? '<button class="btn ghost" data-act="evedit" data-m="' + mid + '" data-e="' + esc(e.id) + '" aria-label="Modifier cet événement">Modifier</button>' : "") +
+      (canDelete && (e.type === "goal" || e.type === "ga" || e.type === "penalty" || e.type === "oppen") ? '<button class="btn ghost" data-act="evedit" data-m="' + mid + '" data-e="' + esc(e.id) + '" aria-label="Modifier cet événement">Modifier</button>' : "") +
       (canDelete ? '<button class="btn ghost danger" data-act="evdel" data-m="' + mid + '" data-e="' + esc(e.id) + '" aria-label="Annuler cet événement">Annuler</button></span>' : "") + "</div>";
   }).join("") + "</div>";
 }
@@ -1215,7 +1215,7 @@ function sheetHtml() {
   if (!sh) return "";
   var m = state.matches[sh.mid], p = state.players[sh.pid];
   if (!m || (!p && sh.step !== "ga" && !sh.opp)) return "";
-  var head = '<div class="row between"><div class="row" style="flex-wrap:nowrap">' + (sh.edit ? "<h3>" + (sh.step === "goal" ? "Modifier le but" : "Modifier le but encaissé") + "</h3>" : sh.opp ? "<h3>Adversaires</h3>" : p ? '<span class="jersey">' + esc(p.num) + "</span><h3>" + esc(p.name) + "</h3>" : "<h3>But encaissé</h3>") + '</div><button class="btn ghost" data-act="sheet-close">Fermer</button></div>';
+  var head = '<div class="row between"><div class="row" style="flex-wrap:nowrap">' + (sh.edit ? "<h3>" + (sh.step === "goal" ? "Modifier le but" : sh.step === "penalty" ? "Modifier la pénalité" : "Modifier le but encaissé") + "</h3>" : sh.opp ? "<h3>Adversaires</h3>" : p ? '<span class="jersey">' + esc(p.num) + "</span><h3>" + esc(p.name) + "</h3>" : "<h3>But encaissé</h3>") + '</div><button class="btn ghost" data-act="sheet-close">Fermer</button></div>';
   var body;
   var evBtn = function (type, label, cls) { return '<button class="abtn ' + (cls || "") + '" data-act="ev" data-m="' + sh.mid + '"' + (sh.pid ? ' data-p="' + sh.pid + '"' : "") + ' data-type="' + type + '">' + label + "</button>"; };
   var sitSel = function () {
@@ -1272,11 +1272,15 @@ function sheetHtml() {
       '<div class="field"><span class="label">Sur la glace avec le buteur, hors gardien (' + sh.ice.length + "/" + (fmtN(m) - 1) + ")</span>" + (lineBtns ? '<div class="chips">' + lineBtns + "</div>" : "") + '<div class="chips">' + (iceChips || '<span class="small muted">Aucun joueur dans la composition</span>') + "</div></div>" +
       '<div class="row stickybar">' + (sh.edit ? '<button class="btn grow" data-act="sheet-close">Annuler</button>' : '<button class="btn grow" data-act="pen-back">Retour</button>') + '<button class="btn primary grow" data-act="goal-save">' + (sh.edit ? "Enregistrer les modifications" : "Enregistrer le but") + "</button></div>";
   } else if (sh.step === "penalty") {
-    body = '<div class="field"><span class="label">Pénalité</span><div class="chips">' + PENALTIES.map(function (n) {
+    var penIds = sh.edit && !sh.opp ? (m.lineup || []).concat([sh.pid]).filter(function (id, i, a) { return a.indexOf(id) === i && state.players[id]; }).map(function (id) { return Object.assign({ id: id }, state.players[id]); }).sort(byPosThenNum) : [];
+    var penSel = penIds.length ? '<div class="field"><span class="label">Joueur</span><div class="chips">' + penIds.map(function (o) {
+      return '<button class="chip" data-act="pen-player" data-v="' + o.id + '" aria-pressed="' + (sh.pid === o.id) + '">' + esc(o.num) + " " + esc(o.name) + "</button>";
+    }).join("") + "</div></div>" : "";
+    body = perSel() + penSel + '<div class="field"><span class="label">Pénalité</span><div class="chips">' + PENALTIES.map(function (n) {
       return '<button class="chip" data-act="pen-kind" data-v="' + n.k + '" aria-pressed="' + (sh.pen === n.k) + '">' + n.label + " - " + n.min + " min</button>";
     }).join("") + '</div></div><div class="field"><span class="label">Type</span><div class="chips">' + FOULS.map(function (f) {
       return '<button class="chip" data-act="pen-foul" data-v="' + esc(f) + '" aria-pressed="' + (sh.foul === f) + '">' + esc(f) + "</button>";
-    }).join("") + '</div></div><div class="row"><button class="btn grow" data-act="pen-back">Retour</button><button class="btn primary grow" data-act="pen-save"' + (sh.pen && sh.foul ? "" : " disabled") + ">Enregistrer la pénalité</button></div>";
+    }).join("") + '</div></div><div class="row">' + (sh.edit ? '<button class="btn grow" data-act="sheet-close">Annuler</button>' : '<button class="btn grow" data-act="pen-back">Retour</button>') + '<button class="btn primary grow" data-act="pen-save"' + (sh.pen && sh.foul ? "" : " disabled") + ">" + (sh.edit ? "Enregistrer les modifications" : "Enregistrer la pénalité") + "</button></div>";
   } else if (p.pos === "G") {
     body = '<div class="actions"><button class="abtn" data-act="shot-open">Arrêt / tir reçu</button>' + '<button class="abtn bad" data-act="ga" data-m="' + sh.mid + '" data-p="' + sh.pid + '">But encaissé</button>' + '<button class="abtn good" data-act="goal-open">But</button><button class="abtn" data-act="pen-open">Pénalité</button></div>';
   } else {
@@ -2312,17 +2316,20 @@ var actions = {
   "pen-back": function () { ui.sheet.step = ui.sheet.opp ? "opp" : "actions"; render(); },
   "pen-kind": function (d) { ui.sheet.pen = d.v; render(); },
   "pen-foul": function (d) { ui.sheet.foul = d.v; render(); },
+  "pen-player": function (d) { ui.sheet.pid = d.v; render(); },
   "pen-save": function () {
     var sh = ui.sheet;
     var kind = PENALTIES.filter(function (n) { return n.k === (sh && sh.pen); })[0];
     if (!sh || !kind || !sh.foul) return;
     ui.sheet = null;
+    if (sh.edit) { updateEvent(sh.mid, sh.edit, { pid: sh.opp ? null : sh.pid, min: kind.min, kind: kind.label, foul: sh.foul, per: sh.per }); return; }
     addEvent(sh.mid, sh.opp ? null : sh.pid, sh.opp ? "oppen" : "penalty", { min: kind.min, kind: kind.label, foul: sh.foul });
   },
   evedit: function (d) {
     var m = state.matches[d.m]; if (!m) return;
     var e = evs(m).filter(function (x) { return x.id === d.e; })[0]; if (!e) return;
     if (e.type === "goal") ui.sheet = { mid: d.m, pid: e.pid, step: "goal", ast: (e.ast || []).slice(), ice: (e.ice || []).slice(), sit: e.sit || "normal", per: e.per || 1, edit: e.id };
+    else if (e.type === "penalty" || e.type === "oppen") ui.sheet = { mid: d.m, pid: e.pid, step: "penalty", opp: e.type === "oppen", pen: (PENALTIES.filter(function (n) { return n.label === e.kind; })[0] || {}).k || null, foul: e.foul || null, per: e.per || 1, edit: e.id };
     else if (e.type === "ga") ui.sheet = { mid: d.m, pid: e.pid, step: "ga", ice: (e.ice || []).slice(), sit: e.sit || "normal", per: e.per || 1, edit: e.id };
     render();
   },
